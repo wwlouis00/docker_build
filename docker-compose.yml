@@ -9,6 +9,7 @@ services:
         USER_UID: ${USER_UID:-1000}
         USER_GID: ${USER_GID:-1000}
         ENABLE_SUDO: ${ENABLE_SUDO:-false}
+        INSTALL_ARM_TOOLCHAIN: ${INSTALL_ARM_TOOLCHAIN:-false}
     image: ${IMAGE_NAME:-wwlouis-engineering-template:latest}
     container_name: ${CONTAINER_NAME:-wwlouis-engineering}
     user: "${USERNAME:-wwlouis}"

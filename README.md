@@ -132,3 +132,20 @@ make rebuild
 Supported examples: 20.04 (legacy), 22.04 LTS, 24.04 LTS (default), 25.04.
 Note the bundled Python version changes with Ubuntu
 (20.04: 3.8, 22.04: 3.10, 24.04: 3.12).
+
+## Firmware toolchain (optional)
+
+For embedded / SoC work, rebuild with ARM cross-compilers, gdb-multiarch,
+ccache, device-tree-compiler and u-boot-tools:
+
+```bash
+make toolchain
+# or set INSTALL_ARM_TOOLCHAIN=true in .env, then make rebuild
+```
+
+## Code quality
+
+```bash
+make check      # ruff + pytest inside the container
+pre-commit install   # optional: run hooks on every commit
+```

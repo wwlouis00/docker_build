@@ -6,11 +6,13 @@ UBUNTU_VERSION ?= 24.04
 export UBUNTU_VERSION
 PYTHON ?= python3
 
-.PHONY: up down rebuild logs shell install test lint format check clean os help
+.PHONY: up down rebuild logs shell install test lint format check clean os toolchain size help
 
 help:
 	@echo "Available commands:"
 	@echo "  make os        Pick Ubuntu version interactively and rebuild"
+	@echo "  make toolchain Rebuild with ARM cross-compilers (firmware)"
+	@echo "  make size      Show image size"
 	@echo "  make up        Start the dev container (UBUNTU_VERSION=$(UBUNTU_VERSION))"
 	@echo "  make down      Stop and remove the container"
 	@echo "  make rebuild   Rebuild the image"
@@ -62,3 +64,11 @@ check: lint test
 
 os:
 	@bash scripts/select-os.sh
+
+toolchain:
+	@mkdir -p $(HOST_WORKDIR)
+	INSTALL_ARM_TOOLCHAIN=true docker compose up -d --build
+	docker compose exec app bash -lc "arm-none-eabi-gcc --version | head -1; aarch64-linux-gnu-gcc --version | head -1"
+
+size:
+	docker image ls $(IMAGE_NAME)

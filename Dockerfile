@@ -11,6 +11,8 @@ ARG USER_UID=1000
 ARG USER_GID=1000
 # Set to true only if you really need passwordless sudo inside the dev container.
 ARG ENABLE_SUDO=false
+# Firmware work: set true to add ARM cross-compilers + ccache.
+ARG INSTALL_ARM_TOOLCHAIN=false
 
 ENV DEBIAN_FRONTEND=noninteractive \
     TZ=Asia/Taipei \
@@ -32,6 +34,19 @@ RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
         python3-venv \
         tzdata \
         vim \
+        file \
+        less \
+        procps \
+    && if [ "$INSTALL_ARM_TOOLCHAIN" = "true" ]; then \
+         apt-get install --no-install-recommends -y \
+           gcc-arm-none-eabi \
+           gcc-aarch64-linux-gnu \
+           gcc-arm-linux-gnueabihf \
+           gdb-multiarch \
+           ccache \
+           device-tree-compiler \
+           u-boot-tools; \
+       fi \
     && if [ "$ENABLE_SUDO" = "true" ]; then \
          apt-get install --no-install-recommends -y sudo && \
          echo "${USERNAME} ALL=(ALL) NOPASSWD:ALL" >> /etc/sudoers; \
