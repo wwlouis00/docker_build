@@ -16,6 +16,8 @@ It is intended to support a real-world workflow with structured source folders, 
 │   └── devcontainer.json
 ├── entrypoint.sh
 ├── requirements.txt
+├── requirements-dev.txt
+├── .github/workflows/ci.yml
 ├── README.md
 ├── src/
 ├── tests/
@@ -43,7 +45,9 @@ make up
 make shell
 ```
 
-4. Install project dependencies.
+4. Python dependencies are installed into the image at build time
+   (`requirements.txt` for runtime, `requirements-dev.txt` for tools).
+   After editing them, refresh with:
 
 ```bash
 make install
@@ -97,3 +101,34 @@ A VS Code Dev Container configuration is included under `.devcontainer/devcontai
 - Makefile for standard developer commands
 - Dev Container support for editor integration
 - Python environment prepared for real project use
+
+## Security notes
+
+- The container runs as a non-root user and drops all Linux capabilities.
+- Passwordless sudo is off by default. Set `ENABLE_SUDO=true` in `.env`
+  only if you really need it, then run `make rebuild`.
+- Port 8080 is bound to `127.0.0.1` only.
+- `make clean` only removes this project's container and volumes;
+  it never prunes other projects' Docker resources.
+- CI (`.github/workflows/ci.yml`) builds the image and runs lint/tests
+  on every push and pull request.
+
+## Choosing the Ubuntu version
+
+Pick interactively (writes `UBUNTU_VERSION` to `.env` and rebuilds):
+
+```bash
+make os
+```
+
+Or set it directly:
+
+```bash
+make up UBUNTU_VERSION=22.04
+# or edit UBUNTU_VERSION in .env, then:
+make rebuild
+```
+
+Supported examples: 20.04 (legacy), 22.04 LTS, 24.04 LTS (default), 25.04.
+Note the bundled Python version changes with Ubuntu
+(20.04: 3.8, 22.04: 3.10, 24.04: 3.12).

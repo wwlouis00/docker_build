@@ -2,13 +2,16 @@ IMAGE_NAME ?= wwlouis-engineering-template:latest
 CONTAINER_NAME ?= wwlouis-engineering
 HOST_WORKDIR ?= ./workspace
 HOST_PORT ?= 8080
+UBUNTU_VERSION ?= 24.04
+export UBUNTU_VERSION
 PYTHON ?= python3
 
-.PHONY: up down rebuild logs shell install test lint format help
+.PHONY: up down rebuild logs shell install test lint format check clean os help
 
 help:
 	@echo "Available commands:"
-	@echo "  make up        Start the dev container"
+	@echo "  make os        Pick Ubuntu version interactively and rebuild"
+	@echo "  make up        Start the dev container (UBUNTU_VERSION=$(UBUNTU_VERSION))"
 	@echo "  make down      Stop and remove the container"
 	@echo "  make rebuild   Rebuild the image"
 	@echo "  make logs      Show container logs"
@@ -17,7 +20,8 @@ help:
 	@echo "  make test      Run tests"
 	@echo "  make lint      Run lint checks"
 	@echo "  make format    Format Python files"
-	@echo "  make clean     Remove container and prune unused Docker resources"
+	@echo "  make check     Run lint and tests"
+	@echo "  make clean     Remove this project container and volumes"
 
 up:
 	@mkdir -p $(HOST_WORKDIR)
@@ -38,17 +42,23 @@ shell:
 	docker compose exec app /bin/bash
 
 install:
-	docker compose exec app /bin/bash -lc "python3 -m pip install --upgrade pip && if [ -f requirements.txt ]; then python3 -m pip install -r requirements.txt; fi"
+	docker compose exec app /bin/bash -lc "python3 -m pip install -r requirements-dev.txt"
 
 test:
-	docker compose exec app /bin/bash -lc "if [ -d tests ]; then pytest -q; else echo 'No tests directory found.'; fi"
+	docker compose exec app /bin/bash -lc "if [ -n \"$$(find tests -name 'test_*.py' -print -quit 2>/dev/null)\" ]; then pytest -q; else echo 'No tests yet, skipping pytest.'; fi"
 
 lint:
-	docker compose exec app /bin/bash -lc "python3 -m pip install --quiet ruff && ruff check ."
+	docker compose exec app ruff check .
 
 format:
-	docker compose exec app /bin/bash -lc "python3 -m pip install --quiet black && black ."
+	docker compose exec app black .
 
+# Only removes this project's container/volumes. It deliberately does NOT
+# run `docker system prune`, which would delete other projects' resources.
 clean:
 	docker compose down --volumes --remove-orphans
-	docker system prune -f
+
+check: lint test
+
+os:
+	@bash scripts/select-os.sh

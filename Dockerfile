@@ -1,15 +1,26 @@
-FROM ubuntu:22.04
+# syntax=docker/dockerfile:1
+# Choose the OS version at build time, e.g.:
+#   docker build --build-arg UBUNTU_VERSION=22.04 .
+#   make up UBUNTU_VERSION=22.04
+#   make os            (interactive picker)
+ARG UBUNTU_VERSION=24.04
+FROM ubuntu:${UBUNTU_VERSION}
 
 ARG USERNAME=wwlouis
 ARG USER_UID=1000
 ARG USER_GID=1000
+# Set to true only if you really need passwordless sudo inside the dev container.
+ARG ENABLE_SUDO=false
 
 ENV DEBIAN_FRONTEND=noninteractive \
     TZ=Asia/Taipei \
     PYTHONDONTWRITEBYTECODE=1 \
-    PYTHONUNBUFFERED=1
+    PYTHONUNBUFFERED=1 \
+    PIP_NO_CACHE_DIR=1
 
-RUN apt-get update && \
+RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
+    --mount=type=cache,target=/var/lib/apt,sharing=locked \
+    apt-get update && \
     apt-get install --no-install-recommends -y \
         bash \
         build-essential \
@@ -19,22 +30,27 @@ RUN apt-get update && \
         python3 \
         python3-pip \
         python3-venv \
-        sudo \
         tzdata \
         vim \
+    && if [ "$ENABLE_SUDO" = "true" ]; then \
+         apt-get install --no-install-recommends -y sudo && \
+         echo "${USERNAME} ALL=(ALL) NOPASSWD:ALL" >> /etc/sudoers; \
+       fi \
     && groupadd --gid ${USER_GID} ${USERNAME} 2>/dev/null || true \
-    && useradd --uid ${USER_UID} --gid ${USER_GID} --create-home --shell /bin/bash ${USERNAME} 2>/dev/null || usermod -u ${USER_UID} ${USERNAME} \
-    && echo "${USERNAME} ALL=(ALL) NOPASSWD:ALL" >> /etc/sudoers \
-    && rm -rf /var/lib/apt/lists/*
-
-WORKDIR /home/${USERNAME}
-
-COPY --chown=${USERNAME}:${USERNAME} . /home/${USERNAME}/project
-WORKDIR /home/${USERNAME}/project
+    && useradd --uid ${USER_UID} --gid ${USER_GID} --create-home --shell /bin/bash ${USERNAME} 2>/dev/null || usermod -u ${USER_UID} ${USERNAME}
 
 USER ${USERNAME}
+WORKDIR /home/${USERNAME}/project
 
-RUN python3 -m venv /home/${USERNAME}/.venv
-ENV PATH="/home/${USERNAME}/.venv/bin:$PATH"
+# Install Python dependencies first so this layer is cached
+# unless requirements change.
+COPY --chown=${USERNAME}:${USERNAME} requirements.txt requirements-dev.txt ./
+RUN python3 -m venv /home/${USERNAME}/.venv && \
+    /home/${USERNAME}/.venv/bin/python -m pip install --upgrade pip && \
+    /home/${USERNAME}/.venv/bin/python -m pip install -r requirements-dev.txt
+ENV PATH="/home/${USERNAME}/.venv/bin:$PATH" \
+    VIRTUAL_ENV="/home/${USERNAME}/.venv"
+
+COPY --chown=${USERNAME}:${USERNAME} . /home/${USERNAME}/project
 
 CMD ["/bin/bash"]
