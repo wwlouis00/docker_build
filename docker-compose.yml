@@ -32,4 +32,5 @@ services:
       - ALL
     security_opt:
       - no-new-privileges:true
-    command: ["/bin/bash"]
+    entrypoint: ["/bin/bash", "/home/${CONTAINER_USERNAME:-wwlouis}/project/entrypoint.sh"]
+    command: []
