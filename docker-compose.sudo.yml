@@ -1,11 +1,10 @@
 # Use only when you really need sudo/apt inside the container:
 #   docker compose -f docker-compose.yml -f docker-compose.sudo.yml up -d --build
-# This removes no-new-privileges / cap_drop, which block sudo,
-# and installs passwordless sudo for the dev user.
+# !reset clears the base file values; an empty list would merge and keep them.
 services:
   app:
     build:
       args:
         ENABLE_SUDO: "true"
-    cap_drop: []
-    security_opt: []
+    cap_drop: !reset []
+    security_opt: !reset []
