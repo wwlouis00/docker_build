@@ -51,11 +51,28 @@ RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
          apt-get install --no-install-recommends -y sudo && \
          echo "${USERNAME} ALL=(ALL) NOPASSWD:ALL" >> /etc/sudoers; \
        fi \
-    && groupadd --gid ${USER_GID} ${USERNAME} 2>/dev/null || true \
-    && useradd --uid ${USER_UID} --gid ${USER_GID} --create-home --shell /bin/bash ${USERNAME} 2>/dev/null || usermod -u ${USER_UID} ${USERNAME}
+    && if getent group "${USERNAME}" >/dev/null; then \
+         groupmod --gid "${USER_GID}" "${USERNAME}"; \
+       elif getent group "${USER_GID}" >/dev/null; then \
+         groupmod --new-name "${USERNAME}" "$(getent group "${USER_GID}" | cut -d: -f1)"; \
+       else \
+         groupadd --gid "${USER_GID}" "${USERNAME}"; \
+       fi \
+    && if getent passwd "${USERNAME}" >/dev/null; then \
+         usermod --uid "${USER_UID}" --gid "${USER_GID}" "${USERNAME}"; \
+       elif getent passwd "${USER_UID}" >/dev/null; then \
+         existing_user="$(getent passwd "${USER_UID}" | cut -d: -f1)" && \
+         usermod --login "${USERNAME}" --home "/home/${USERNAME}" --move-home --gid "${USER_GID}" "${existing_user}"; \
+       else \
+         useradd --uid "${USER_UID}" --gid "${USER_GID}" --create-home --shell /bin/bash "${USERNAME}"; \
+       fi
 
 USER ${USERNAME}
 WORKDIR /home/${USERNAME}/project
+# Install Copilot CLI into the image so it survives container recreation.
+USER root
+RUN curl -fsSL https://gh.io/copilot-install | bash
+USER ${USERNAME}
 
 # Install Python dependencies first so this layer is cached
 # unless requirements change.
